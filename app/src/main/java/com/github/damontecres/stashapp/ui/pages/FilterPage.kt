@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.ProvideTextStyle
 import androidx.tv.material3.Text
+import com.github.damontecres.stashapp.data.DataType
 import com.github.damontecres.stashapp.navigation.Destination
 import com.github.damontecres.stashapp.navigation.NavigationManagerCompose
 import com.github.damontecres.stashapp.suppliers.FilterArgs
@@ -108,6 +109,7 @@ fun FilterPage(
                 },
                 letterPosition = viewModel::findLetterPosition,
                 requestFocus = true,
+                focusSearchOnOpen = initialFilter.dataType == DataType.TAG,
             )
         } else {
             CircularProgress()

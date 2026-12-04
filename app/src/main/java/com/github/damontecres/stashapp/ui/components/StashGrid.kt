@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Icon
@@ -121,11 +122,40 @@ fun StashGridControls(
     subToggleChecked: Boolean = false,
     subToggleEnabled: Boolean = true,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    focusSearchOnOpen: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val filterArgs = pager.filter
     val dataType = filterArgs.dataType
+
+    // When the page first opens, focus the search box if asked, or Play All for video lists, instead of the grid. In a
+    // tab, only the tab the page opened on takes focus from the tab row.
+    val takeInitialFocus = LocalTakeInitialFocus.current
+    var initialFocusPending by rememberSaveable { mutableStateOf(true) }
+    // Back from playing everything, so focus Play All again
+    var refocusPlayAll by rememberSaveable { mutableStateOf(false) }
+    val focusSearch = focusSearchOnOpen && requestFocus && initialPosition == 0
+    val focusPlayAll =
+        !focusSearch && dataType.supportsPlaylists && (takeInitialFocus != null || (requestFocus && initialPosition == 0))
+    val searchFocusRequester = remember { FocusRequester() }
+    val playAllFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        val target =
+            when {
+                refocusPlayAll -> playAllFocusRequester
+                !initialFocusPending -> null
+                focusSearch -> searchFocusRequester
+                focusPlayAll && (takeInitialFocus?.invoke() ?: true) -> playAllFocusRequester
+                else -> null
+            }
+        refocusPlayAll = false
+        initialFocusPending = false
+        if (target != null && target.requestFocusWhenReady() && target == searchFocusRequester) {
+            keyboardController?.show()
+        }
+    }
     var showTopRowRaw by rememberSaveable { mutableStateOf(true) }
     val showTopRow by remember { derivedStateOf { showTopRowRaw } }
     var checked by rememberSaveable(filterArgs) { mutableStateOf(subToggleChecked) }
@@ -134,7 +164,13 @@ fun StashGridControls(
             filterArgs.findFilter?.q ?: "",
         )
     }
-    var shouldRequestFocus by remember { mutableStateOf(requestFocus) }
+    var shouldRequestFocus by remember {
+        mutableStateOf(requestFocus && !(initialFocusPending && (focusSearch || focusPlayAll)))
+    }
+    // So the grid doesn't take focus back from the search box or Play All. Tabs are left alone, a tab only takes focus
+    // if it's the one the page opened on.
+    val gridRestoresFocus =
+        remember { !(refocusPlayAll || (initialFocusPending && (focusSearch || (focusPlayAll && takeInitialFocus == null)))) }
     val gridFocusRequester = remember { FocusRequester() }
 //    LaunchedEffect(Unit) {
 //        gridFocusRequester.tryRequestFocus()
@@ -201,6 +237,7 @@ fun StashGridControls(
                                 onClick = {
                                     when (dataType) {
                                         DataType.IMAGE -> {
+                                            refocusPlayAll = true
                                             navManager.navigate(
                                                 Destination.Slideshow(
                                                     filterArgs,
@@ -215,6 +252,7 @@ fun StashGridControls(
                                         }
 
                                         else -> {
+                                            refocusPlayAll = true
                                             navManager.navigate(
                                                 Destination.Playlist(
                                                     filterArgs,
@@ -225,7 +263,10 @@ fun StashGridControls(
                                         }
                                     }
                                 },
-                                modifier = Modifier.focusProperties { down = gridFocusRequester },
+                                modifier =
+                                    Modifier
+                                        .focusRequester(playAllFocusRequester)
+                                        .focusProperties { down = gridFocusRequester },
                             ) {
                                 Text(text = stringResource(R.string.play_all))
                             }
@@ -263,7 +304,9 @@ fun StashGridControls(
                     item {
                         SearchEditTextBox(
                             modifier =
-                                Modifier.focusProperties { down = gridFocusRequester },
+                                Modifier
+                                    .focusRequester(searchFocusRequester)
+                                    .focusProperties { down = gridFocusRequester },
                             value = searchQuery,
                             onValueChange = { newQuery ->
                                 shouldRequestFocus = false
@@ -304,6 +347,7 @@ fun StashGridControls(
             },
             gridFocusRequester = gridFocusRequester,
             cardContext = cardContext,
+            restoreFocusOnOpen = gridRestoresFocus,
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -323,11 +367,23 @@ fun StashGridControls(
             onDismissRequest = { showMarkerDialog = false },
             onClick = {
                 showMarkerDialog = false
+                refocusPlayAll = true
                 val destination = Destination.Playlist(filterArgs, 0, it)
                 navManager.navigate(destination)
             },
         )
     }
+}
+
+/**
+ * Requests focus, retrying for a short while in case the target hasn't been laid out yet
+ */
+private suspend fun FocusRequester.requestFocusWhenReady(): Boolean {
+    repeat(10) {
+        if (tryRequestFocus()) return true
+        delay(50)
+    }
+    return false
 }
 
 @Composable
@@ -343,6 +399,7 @@ fun StashGrid(
     initialPosition: Int = 0,
     positionCallback: ((columns: Int, position: Int) -> Unit)? = null,
     cardContext: ((index: Int, item: StashData) -> CardContext)? = null,
+    restoreFocusOnOpen: Boolean = true,
 ) {
     val orientation = LocalConfiguration.current.orientation
     val navigationManager = LocalGlobalContext.current.navigationManager
@@ -392,7 +449,7 @@ fun StashGrid(
         } else {
             val index = savedFocusedIndex
             if (DEBUG) Log.d(TAG, "savedFocusedIndex=$index")
-            if (index in 0..<pager.size) {
+            if (index in 0..<pager.size && restoreFocusOnOpen) {
                 // If this is a recomposition, but not the first
                 // focus on the restored index
                 // gridState.scrollToItem(index, -columns)

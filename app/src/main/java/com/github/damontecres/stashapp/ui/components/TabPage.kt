@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -55,6 +57,12 @@ import com.github.damontecres.stashapp.util.StashServer
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Lets the tab a [TabPage] opened on take focus from the tab row once, e.g. for a grid's Play All button. Returns
+ * whether it may. Null outside of a [TabPage].
+ */
+val LocalTakeInitialFocus = compositionLocalOf<(() -> Boolean)?> { null }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabPage(
@@ -87,7 +95,18 @@ fun TabPage(
     val focusRequesters = remember { List(tabs.size) { FocusRequester() } }
 
     var resolvedTabIndex by remember { mutableIntStateOf(selectedTabIndex) }
+
+    // The tab the page opened on may take focus from the tab row, until another tab is chosen
+    val openedTabIndex = remember { selectedTabIndex }
+    var openedTabMayTakeFocus by rememberSaveable { mutableStateOf(true) }
+    val takeInitialFocus = {
+        val allowed = openedTabMayTakeFocus && selectedTabIndex == openedTabIndex && resolvedTabIndex == openedTabIndex
+        openedTabMayTakeFocus = false
+        allowed
+    }
+
     LaunchedEffect(selectedTabIndex) {
+        if (selectedTabIndex != openedTabIndex) openedTabMayTakeFocus = false
         // Add a slight delay so if scrolling quickly through tabs, can skip rending the skipped tabs
         delay(200.milliseconds)
         resolvedTabIndex = selectedTabIndex
@@ -184,8 +203,11 @@ fun TabPage(
         }
         if (tabs.isNotEmpty()) {
 //            Log.i("Tabs", "resolvedTabIndex=$resolvedTabIndex")
-            tabs[resolvedTabIndex].content(this) { columns, position ->
-                showTabRowRaw = position < columns
+            val columnScope = this
+            CompositionLocalProvider(LocalTakeInitialFocus provides takeInitialFocus) {
+                tabs[resolvedTabIndex].content(columnScope) { columns, position ->
+                    showTabRowRaw = position < columns
+                }
             }
         }
     }
