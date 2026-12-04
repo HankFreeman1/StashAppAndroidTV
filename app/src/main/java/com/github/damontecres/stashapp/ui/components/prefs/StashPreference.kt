@@ -1123,6 +1123,19 @@ sealed interface StashPreference<T> {
                 summaryOff = R.string.transcode_hardware_unsupported_summary_off,
             )
 
+        val BalanceRandomPlaylistsByTag =
+            StashSwitchPreference(
+                title = R.string.balance_random_by_tag,
+                prefKey = R.string.pref_key_playback_balance_random_by_tag,
+                defaultValue = false,
+                getter = { it.playbackPreferences.balanceRandomPlaylistsByTag },
+                setter = { prefs, value ->
+                    prefs.updatePlaybackPreferences { balanceRandomPlaylistsByTag = value }
+                },
+                summaryOn = R.string.balance_random_by_tag_summary_on,
+                summaryOff = R.string.balance_random_by_tag_summary_off,
+            )
+
         val VideoFilter =
             StashSwitchPreference(
                 title = R.string.enable_video_filters,

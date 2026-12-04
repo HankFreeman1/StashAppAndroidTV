@@ -44,7 +44,12 @@ fun FilterPage(
     if (viewModel.currentFilter == null) {
         // If the view model is populated, don't do it again
         LaunchedEffect(server, initialFilter) {
-            viewModel.setFilter(server, initialFilter, uiConfig.cardSettings.columns)
+            viewModel.setFilter(
+                server,
+                initialFilter,
+                uiConfig.cardSettings.columns,
+                uiConfig.preferences.playbackPreferences.balanceRandomPlaylistsByTag,
+            )
         }
     }
     val pager by viewModel.pager.observeAsState()
@@ -105,7 +110,12 @@ fun FilterPage(
                 longClicker = longClicker,
                 initialPosition = initialPosition,
                 updateFilter = {
-                    viewModel.setFilter(server, it, uiConfig.cardSettings.columns)
+                    viewModel.setFilter(
+                        server,
+                        it,
+                        uiConfig.cardSettings.columns,
+                        uiConfig.preferences.playbackPreferences.balanceRandomPlaylistsByTag,
+                    )
                 },
                 letterPosition = viewModel::findLetterPosition,
                 requestFocus = true,

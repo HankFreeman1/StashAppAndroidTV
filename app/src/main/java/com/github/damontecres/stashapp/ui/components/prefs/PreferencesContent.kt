@@ -156,6 +156,7 @@ val advancedPreferences =
                 StashPreference.TranscodeAboveResolution,
                 StashPreference.TranscodeAboveFps,
                 StashPreference.TranscodeWhenHardwareUnsupported,
+                StashPreference.BalanceRandomPlaylistsByTag,
             ),
         ),
         PreferenceGroup(

@@ -1,5 +1,6 @@
 package com.github.damontecres.stashapp.suppliers
 
+import com.github.damontecres.stashapp.util.PageSource
 import android.util.Log
 import com.apollographql.apollo.api.Optional
 import com.apollographql.apollo.api.Query
@@ -18,7 +19,7 @@ class StashPagingSource<T : Query.Data, D : StashData, S : Any, C : Query.Data>(
     private val queryEngine: QueryEngine,
     private val dataSupplier: DataSupplier<T, D, C>,
     private val transform: DataTransform<D, S>,
-) {
+) : PageSource<S> {
     constructor(
         queryEngine: QueryEngine,
         dataSupplier: DataSupplier<T, D, C>,
@@ -58,7 +59,7 @@ class StashPagingSource<T : Query.Data, D : StashData, S : Any, C : Query.Data>(
         fun parseCountQuery(data: C): Int
     }
 
-    suspend fun fetchPage(
+    override suspend fun fetchPage(
         page: Int,
         loadSize: Int,
     ): List<S> =
@@ -84,7 +85,7 @@ class StashPagingSource<T : Query.Data, D : StashData, S : Any, C : Query.Data>(
             }
         }
 
-    suspend fun getCount(): Int =
+    override suspend fun getCount(): Int =
         withContext(Dispatchers.IO) {
             if (count != null) {
                 return@withContext count!!

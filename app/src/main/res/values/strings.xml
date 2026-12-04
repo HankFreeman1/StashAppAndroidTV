@@ -199,6 +199,9 @@
     <string name="transcode_hardware_unsupported">Transcode when unsupported by device hardware</string>
     <string name="transcode_hardware_unsupported_summary_on">Uses this device\'s video decoders, overriding the resolution &amp; FPS settings</string>
     <string name="transcode_hardware_unsupported_summary_off">Uses the resolution &amp; FPS settings</string>
+    <string name="balance_random_by_tag">Balance random order across tags</string>
+    <string name="balance_random_by_tag_summary_on">Random lists take turns between tags, so big tags don\'t crowd out small ones</string>
+    <string name="balance_random_by_tag_summary_off">Random lists pick from all videos at once</string>
     <string name="advanced_settings_summary">Go to advanced settings</string>
     <string name="no_update_available">No update available</string>
     <string name="install_update">Install update</string>

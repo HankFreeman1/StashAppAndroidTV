@@ -286,7 +286,12 @@ fun StashGridTab(
 ) {
     val navigationManager = LocalGlobalContext.current.navigationManager
     LaunchedEffect(server, initialFilter) {
-        viewModel.setFilter(server, initialFilter, composeUiConfig.cardSettings.columns)
+        viewModel.setFilter(
+            server,
+            initialFilter,
+            composeUiConfig.cardSettings.columns,
+            composeUiConfig.preferences.playbackPreferences.balanceRandomPlaylistsByTag,
+        )
     }
     val pager by viewModel.pager.observeAsState()
     pager?.let { newPager ->

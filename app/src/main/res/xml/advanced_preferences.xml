@@ -144,6 +144,12 @@
             app:summaryOn="@string/transcode_hardware_unsupported_summary_on"
             app:summaryOff="@string/transcode_hardware_unsupported_summary_off"
             app:defaultValue="false" />
+        <SwitchPreference
+            app:key="@string/pref_key_playback_balance_random_by_tag"
+            app:title="@string/balance_random_by_tag"
+            app:summaryOn="@string/balance_random_by_tag_summary_on"
+            app:summaryOff="@string/balance_random_by_tag_summary_off"
+            app:defaultValue="false" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="Scene Video Filters">

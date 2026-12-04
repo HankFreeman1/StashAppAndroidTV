@@ -1,5 +1,6 @@
 package com.github.damontecres.stashapp.ui.pages
 
+import com.github.damontecres.stashapp.playback.BalancedTagPlaylist
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.background
@@ -196,9 +197,29 @@ fun PlaylistPlaybackPage(
     val context = LocalContext.current
 
     LaunchedEffect(server, filterArgs) {
-        // TODO switch to single query
-        viewModel.setFilter(server, adjustFilter(filterArgs), uiConfig.cardSettings.columns)
-        playlistViewModel.setFilter(server, filterArgs, uiConfig.cardSettings.columns)
+        val columns = uiConfig.cardSettings.columns
+        val adjustedFilter = adjustFilter(filterArgs)
+        // Built from the same filter as the grid, so the order and a "play from here" position match it
+        val balanced =
+            if (uiConfig.preferences.playbackPreferences.balanceRandomPlaylistsByTag) {
+                try {
+                    BalancedTagPlaylist.create(server, filterArgs)
+                } catch (ex: Exception) {
+                    Log.w("PlaybackPageContent", "Couldn't balance the playlist across tags", ex)
+                    null
+                }
+            } else {
+                null
+            }
+        if (balanced != null) {
+            // Both from the same filter so the playlist list matches what plays
+            viewModel.setSource(server, adjustedFilter, balanced.source(adjustedFilter.override), columns)
+            playlistViewModel.setSource(server, filterArgs, balanced.source(null), columns)
+        } else {
+            // TODO switch to single query
+            viewModel.setFilter(server, adjustedFilter, columns)
+            playlistViewModel.setFilter(server, filterArgs, columns)
+        }
     }
     val pager by viewModel.pager.observeAsState()
 //    var playlist by remember(pager) { mutableStateOf<List<MediaItem>>(listOf()) }

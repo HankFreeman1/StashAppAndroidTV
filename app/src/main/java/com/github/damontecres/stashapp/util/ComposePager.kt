@@ -7,16 +7,27 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.github.damontecres.stashapp.api.fragment.StashData
 import com.github.damontecres.stashapp.suppliers.FilterArgs
-import com.github.damontecres.stashapp.suppliers.StashPagingSource
 import com.google.common.cache.CacheBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/**
+ * Where a [ComposePager] gets its items
+ */
+interface PageSource<T> {
+    suspend fun fetchPage(
+        page: Int,
+        loadSize: Int,
+    ): List<T>
+
+    suspend fun getCount(): Int
+}
+
 class ComposePager<T : StashData>(
     val filter: FilterArgs,
-    private val source: StashPagingSource<*, *, T, *>,
+    private val source: PageSource<T>,
     private val scope: CoroutineScope,
     private val pageSize: Int = 25,
     cacheSize: Long = 8,
