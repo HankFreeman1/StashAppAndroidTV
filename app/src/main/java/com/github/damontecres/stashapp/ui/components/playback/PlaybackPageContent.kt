@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -673,6 +674,9 @@ fun PlaybackPageContent(
     var showSceneDetails by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
+    // The scene a hold-back delete countdown is for, as id to title
+    var fastDeleteScene by remember { mutableStateOf<Pair<String, String>?>(null) }
+
     AmbientPlayerListener(player)
 
     LifecycleStartEffect(Unit) {
@@ -1079,6 +1083,28 @@ fun PlaybackPageContent(
     }
     val density = LocalDensity.current
     val skipPreviewYOffset = remember(density) { with(density) { 200.dp.toPx().toInt() } }
+    // Deletes the current scene, then moves on to the next one or goes back if there isn't one
+    val deleteCurrentScene by rememberUpdatedState {
+        deleteFiles: Boolean, deleteGenerated: Boolean, resume: Boolean, deletedTitle: String? ->
+        player.stop()
+        viewModel.deleteScene(deleteFiles, deleteGenerated) { success ->
+            if (success) {
+                deletedTitle?.let { Toast.makeText(context, "Deleted $it", Toast.LENGTH_SHORT).show() }
+                if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)) {
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                    if (resume) player.play()
+                } else {
+                    navigationManager.goBack()
+                }
+            } else {
+                Toast.makeText(context, "Failed to delete scene", Toast.LENGTH_SHORT).show()
+                player.prepare()
+                if (resume) player.play()
+            }
+        }
+    }
+    val latestScene by rememberUpdatedState(currentScene)
     val playbackKeyHandler =
         remember {
             PlaybackKeyHandler(
@@ -1108,6 +1134,22 @@ fun PlaybackPageContent(
                     val dur = player.duration
                     if (dur > 0) {
                         skipPreviewProgress = position.toFloat() / dur.toFloat()
+                    }
+                },
+                onFastDeleteStart = {
+                    fastDeleteScene = latestScene?.let { it.item.id to (it.item.title?.ifBlank { null } ?: it.item.id) }
+                },
+                onFastDeleteCancel = { fastDeleteScene = null },
+                onFastDeleteComplete = {
+                    val target = fastDeleteScene
+                    fastDeleteScene = null
+                    if (target != null) {
+                        // In case the video ended and the next one started during the countdown
+                        if (latestScene?.item?.id == target.first) {
+                            deleteCurrentScene(true, true, player.isPlaying, target.second)
+                        } else {
+                            Toast.makeText(context, "The video changed, nothing was deleted", Toast.LENGTH_SHORT).show()
+                        }
                     }
                 },
             )
@@ -1462,6 +1504,13 @@ fun PlaybackPageContent(
                 )
             }
         }
+        fastDeleteScene?.let { (_, title) ->
+            FastDeleteCountdown(
+                title = title,
+                durationMs = FAST_DELETE_COUNTDOWN_MS,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
         val dismiss = {
             createMarkerPosition = -1
             if (playingBeforeDialog) {
@@ -1484,22 +1533,7 @@ fun PlaybackPageContent(
             DeleteDialog(
                 onDeleteConfirm = { deleteFiles, deleteGenerated ->
                     showDeleteDialog = false
-                    player.stop()
-                    viewModel.deleteScene(deleteFiles, deleteGenerated) { success ->
-                        if (success) {
-                            if (player.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT)) {
-                                player.seekToNextMediaItem()
-                                player.prepare()
-                                if (playingBeforeDialog) player.play()
-                            } else {
-                                navigationManager.goBack()
-                            }
-                        } else {
-                            Toast.makeText(context, "Failed to delete scene", Toast.LENGTH_SHORT).show()
-                            player.prepare()
-                            if (playingBeforeDialog) player.play()
-                        }
-                    }
+                    deleteCurrentScene(deleteFiles, deleteGenerated, playingBeforeDialog, null)
                 },
                 onDismissRequest = {
                     showDeleteDialog = false
@@ -1633,6 +1667,10 @@ private const val HOLD_FAST_STEP_MS = 100L
 // Counted from when the video is ready
 private const val THUMBNAIL_LOAD_TIMEOUT_MS = 3000L
 
+// Hold back to delete: how long until the countdown shows, and how long the countdown runs
+private const val FAST_DELETE_HOLD_MS = 500L
+const val FAST_DELETE_COUNTDOWN_MS = 3000L
+
 class PlaybackKeyHandler(
     private val isTvDevice: Boolean,
     private val player: Player,
@@ -1646,6 +1684,9 @@ class PlaybackKeyHandler(
     private val onWillSeekToPrevious: () -> Unit = {},
     private val onLongPressEnter: () -> Unit = {},
     private val onSmallJumpComplete: (position: Long) -> Unit = {},
+    private val onFastDeleteStart: () -> Unit = {},
+    private val onFastDeleteCancel: () -> Unit = {},
+    private val onFastDeleteComplete: () -> Unit = {},
 ) {
     private var keyDownKey: Key? = null
     private var holdActionTriggered = false
@@ -1653,6 +1694,38 @@ class PlaybackKeyHandler(
 
     // Where a press-and-hold has scrubbed to, sought to on release
     private var scrubPosition: Long? = null
+
+    // Holding back starts a countdown to delete the scene, releasing before it ends cancels. A short press still goes
+    // back, since back acts on release.
+    private var backHeld = false
+    private var fastDeleteJob: Job? = null
+
+    private fun onBackDown(event: KeyEvent) {
+        if (event.nativeKeyEvent.repeatCount != 0) return
+        fastDeleteJob?.cancel()
+        backHeld = false
+        fastDeleteJob =
+            scope.launch {
+                delay(FAST_DELETE_HOLD_MS)
+                backHeld = true
+                onFastDeleteStart()
+                delay(FAST_DELETE_COUNTDOWN_MS)
+                fastDeleteJob = null
+                onFastDeleteComplete()
+            }
+    }
+
+    /**
+     * Returns whether back was held, in which case the release shouldn't also go back
+     */
+    private fun onBackUp(): Boolean {
+        val wasHeld = backHeld
+        if (wasHeld && fastDeleteJob?.isActive == true) onFastDeleteCancel()
+        fastDeleteJob?.cancel()
+        fastDeleteJob = null
+        backHeld = false
+        return wasHeld
+    }
 
     private fun doSkip(forward: Boolean) {
         val skipped = player.skipWithinVideo(forward) ?: return
@@ -1695,6 +1768,15 @@ class PlaybackKeyHandler(
     }
 
     fun onKeyEvent(it: KeyEvent): Boolean {
+        if (controlsEnabled && it.key == Key.Back) {
+            if (it.type == KeyEventType.KeyDown) {
+                onBackDown(it)
+                // Not consumed, so a short press goes back as usual on release
+                return false
+            } else if (it.type == KeyEventType.KeyUp && onBackUp()) {
+                return true
+            }
+        }
         var result = true
         if (!controlsEnabled) {
             result = false
