@@ -1,3 +1,34 @@
+## Fork — [@HankFreeman1](https://github.com/HankFreeman1)
+
+This is a maintained fork of [damontecres/StashAppAndroidTV](https://github.com/damontecres/StashAppAndroidTV), tracking upstream closely with the following additions:
+
+**Features**
+- [Add repeat-one mode for single video with long-press center toggle](https://github.com/HankFreeman1/StashAppAndroidTV/commit/dea61b2b)
+- [Add delete scene button to playback controls](https://github.com/HankFreeman1/StashAppAndroidTV/commit/f6fa87e5)
+- [Show scene thumbnail during buffering in playlist mode](https://github.com/HankFreeman1/StashAppAndroidTV/commit/a3923fdf)
+- [Show seek thumbnail on small jump in non-overlay mode](https://github.com/HankFreeman1/StashAppAndroidTV/commit/e5965502)
+- [Show remaining and total time with repeat-one indicator in bottom-right corner during playback](https://github.com/HankFreeman1/StashAppAndroidTV/commit/2b311116)
+- [Always show playback progress bar with buffer indicator when overlay is hidden](https://github.com/HankFreeman1/StashAppAndroidTV/commit/e8fe76c7)
+- [Show scene title and tags overlay in top-left corner during playback](https://github.com/HankFreeman1/StashAppAndroidTV/commit/279f1aa0)
+- [Long-press left/right d-pad for repeated short skips](https://github.com/HankFreeman1/StashAppAndroidTV/commit/f7823c48)
+- [Add FPS threshold for forced transcoding alongside resolution threshold](https://github.com/HankFreeman1/StashAppAndroidTV/commit/1cc5746b)
+- [Halve skips near the start or end of a video so short videos can still be stepped through](https://github.com/HankFreeman1/StashAppAndroidTV/commit/786d6eb1)
+- [Add setting to transcode only when the device's hardware decoder can't play the video](https://github.com/HankFreeman1/StashAppAndroidTV/commit/5ac78817)
+- [Recover from playback errors: transcode instead of software decoding, retry once, then skip to the next video](https://github.com/HankFreeman1/StashAppAndroidTV/commit/f453673f)
+- [Draw seek previews straight from the decoded sprite sheet so they keep up with fast seeking](https://github.com/HankFreeman1/StashAppAndroidTV/commit/1b205578)
+- [Scrub the preview on press-and-hold left/right and seek on release, speeding up the longer it's held](https://github.com/HankFreeman1/StashAppAndroidTV/commit/0efa9b12)
+- [Hold Back during playback to delete the scene and its file after a 3-second countdown, release to cancel](https://github.com/HankFreeman1/StashAppAndroidTV/commit/68281d84)
+- [Focus Play All when opening a video list, and the search box with the keyboard on the Tags page](https://github.com/HankFreeman1/StashAppAndroidTV/commit/e28b3d21)
+- [Add setting to balance random order across tags so big tags don't crowd out small ones](https://github.com/HankFreeman1/StashAppAndroidTV/commit/7b81045c)
+
+**Upstream bug workarounds** *(to be removed if/when fixed upstream)*
+- [Fix playlist position in debug overlay always showing 1](https://github.com/HankFreeman1/StashAppAndroidTV/commit/78f7f3d6)
+- [Resume playlist at the video that was playing rather than restarting from the first](https://github.com/HankFreeman1/StashAppAndroidTV/commit/984111fb)
+- [Fix crashes transcoding videos above the server's transcode size](https://github.com/HankFreeman1/StashAppAndroidTV/commit/29a5209d)
+- [Fix portrait 4K videos playing stretched on decoders that squeeze frames taller than their output buffers](https://github.com/HankFreeman1/StashAppAndroidTV/commit/6bf6ccb8)
+
+---
+
 # Stash App for Android TV
 
 This is an Android TV app for browsing images and playing scenes from a [Stash](https://github.com/stashapp/stash) server. Many devices running Android TV are supported, including Amazon Fire TV devices. See [device compatibility](https://github.com/damontecres/StashAppAndroidTV/wiki/Device-Compatibility) for more information.
